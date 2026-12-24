@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>PearCasino</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+  body{background:#0f1620;color:#fff;padding-bottom:76px}
+  .header{position:sticky;top:0;z-index:30;display:flex;align-items:center;justify-content:space-between;background:#17212b;padding:10px 14px;border-bottom:1px solid #22303f}
+  .user-pill{display:flex;align-items:center;gap:8px;cursor:pointer}
+  .avatar{width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,#3b82f6,#8b5cf6);display:flex;align-items:center;justify-content:center;font-weight:700;overflow:hidden}
+  .avatar img{width:100%;height:100%;object-fit:cover}
+  .bal-box{display:flex;align-items:center;gap:8px;background:#22303f;padding:5px 6px 5px 12px;border-radius:12px}
+  .bal-val{font-weight:700;font-size:15px;color:#fbbf24}
+  .topup-btn{background:#22c55e;border:none;color:#fff;font-weight:700;padding:6px 12px;border-radius:9px;font-size:13px;cursor:pointer}
+  .page{display:none;padding:14px}.page.active{display:block}
+  .sec-title{font-size:18px;font-weight:700;margin-bottom:12px}
+  .cases-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+  .case-card{background:#17212b;border:1px solid #243344;border-radius:16px;padding:14px;text-align:center;cursor:pointer}
+  .case-ico{font-size:46px;margin:6px 0}.case-name{font-weight:700;font-size:15px;margin-bottom:6px}
+  .case-price{display:inline-block;background:#243344;color:#fbbf24;font-weight:700;padding:4px 10px;border-radius:8px;font-size:13px}
+  .modal{position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:50;display:none;align-items:center;justify-content:center;padding:16px}
+  .modal.active{display:flex}
+  .modal-card{background:#17212b;border:1px solid #2a3b4d;border-radius:18px;width:100%;max-width:380px;padding:18px;text-align:center}
+  .inp{width:100%;background:#0f1620;border:1px solid #2a3b4d;color:#fff;padding:12px;border-radius:12px;font-size:16px;margin:12px 0;outline:none;text-align:center}
+  .btn-main{width:100%;background:#3b82f6;border:none;color:#fff;padding:12px;border-radius:12px;font-weight:700;font-size:15px;cursor:pointer;margin-top:6px}
+  .btn-sec{width:100%;background:transparent;border:1px solid #2a3b4d;color:#94a3b8;padding:10px;border-radius:12px;margin-top:8px;cursor:pointer}
+  .roulette-wrap{position:relative;overflow:hidden;height:90px;background:#0f1620;border-radius:12px;margin:14px 0;border:1px solid #2a3b4d}
+  .roulette-line{position:absolute;top:0;bottom:0;left:50%;width:2px;background:#fbbf24;z-index:5}
+  .roulette-track{display:flex;height:100%;align-items:center;transition:transform 3.5s cubic-bezier(.15,.85,.25,1)}
+  .r-item{min-width:84px;height:76px;margin:0 4px;background:#1e293b;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:12px;font-weight:700}
+  .nav{position:fixed;bottom:0;left:0;right:0;background:#17212b;border-top:1px solid #22303f;display:flex;justify-content:space-around;padding:8px 0;z-index:30}
+  .nav-btn{background:none;border:none;color:#64748b;font-size:12px;display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer}
+  .nav-btn.active{color:#3b82f6;font-weight:700}
+</style>
+</head>
+<body>
+<div class="header">
+  <div class="user-pill" onclick="switchPage('profile')">
+    <div class="avatar" id="u-ava">👤</div>
+    <div style="font-size:14px;font-weight:600" id="u-name">Игрок</div>
+  </div>
+  <div class="bal-box">
+    <span class="bal-val" id="u-bal">0 ⭐️</span>
+    <button class="topup-btn" onclick="openTopup()">+ Пополнить</button>
+  </div>
+</div>
+<div id="page-cases" class="page active">
+  <div class="sec-title">📦 Кейсы удачи</div>
+  <div class="cases-grid" id="cases-list"></div>
+</div>
+
+<div id="page-profile" class="page">
+  <div class="sec-title">👤 Профиль игрока</div>
+  <div style="background:#17212b;padding:16px;border-radius:16px;border:1px solid #243344">
+    <div style="margin-bottom:8px;color:#94a3b8">ID аккаунта: <b style="color:#fff" id="p-id">—</b></div>
+    <div style="margin-bottom:8px;color:#94a3b8">Баланс: <b style="color:#fbbf24" id="p-bal">0 ⭐️</b></div>
+    <div style="color:#94a3b8">Открыто кейсов: <b style="color:#fff" id="p-opened">0</b></div>
+  </div>
+</div>
+
+<div id="modal-topup" class="modal">
+  <div class="modal-card">
+    <div style="font-size:18px;font-weight:700">⭐️ Пополнение баланса</div>
+    <div style="font-size:13px;color:#94a3b8;margin-top:4px">Введите сумму — бот отправит чек на оплату в ЛС</div>
+    <input id="topup-amt" class="inp" type="number" min="1" max="100000" placeholder="Например: 100">
+    <button class="btn-main" onclick="requestInvoice()">Получить чек в ЛС</button>
+    <button class="btn-sec" onclick="closeModal('modal-topup')">Отмена</button>
+  </div>
+</div>
+
+<div id="modal-case" class="modal">
+  <div class="modal-card">
+    <div style="font-size:18px;font-weight:700" id="mc-title">Кейс</div>
+    <div class="roulette-wrap"><div class="roulette-line"></div><div class="roulette-track" id="r-track"></div></div>
+    <div id="mc-res" style="font-size:15px;font-weight:700;color:#fbbf24;min-height:22px"></div>
+    <button class="btn-main" id="mc-spin-btn" onclick="spinCase()">Открыть</button>
+    <button class="btn-sec" onclick="closeModal('modal-case')">Закрыть</button>
+  </div>
+</div>
+<div class="nav">
+  <button class="nav-btn active" id="nav-cases" onclick="switchPage('cases')"><span style="font-size:20px">📦</span><span>Кейсы</span></button>
+  <button class="nav-btn" id="nav-profile" onclick="switchPage('profile')"><span style="font-size:20px">👤</span><span>Профиль</span></button>
+</div>
+<!-- roulette-line"></div><div class="roulette-track" id="r-track"></div></div>
+    <div id="mc-res" style="font-size:15px;font-weight:700;color:#fbbf24;min-height:22px"></div>
+    <button class="btn-main" id="mc-spin-btn" onclick="spinCase()">Открыть</button>
+    <button class="btn-sec" onclick="closeModal('modal-case')">Закрыть</button>
+  </div>
+</div>
+
+<div class="nav">
+  <button class="nav-btn active" id="nav-cases" onclick="switchPage('cases')"><span style="font-size:20px">📦</span><span>Кейсы</span></button>
+  <button class="nav-btn" id="nav-profile" onclick="switchPage('profile')"><span style="font-size:20px">👤</span><span>Профиль</span></button>
+</div>
+-->
+<script>
+const tg = window.Telegram && window.Telegram.WebApp;
+if (tg) { try { tg.ready(); tg.expand(); } catch(e){} }
+
+const TOKEN = "1780244186:05tIa1Idfei0rlQe5zs188qXF_-1XdAlChH";
+const BOT_API = "https://my-peargram-bot.duckdns.org/bot" + TOKEN;
+const SB_URL = "https://xmmjbsguejbriymdosxi.supabase.co/rest/v1/casino_users";
+const SB_KEY = "sb_publishable_9jtwVOgUeWyU_U8_Dw_FOg_69Xs8Z3K";
+
+const qs = new URLSearchParams(location.search);
+const u = (tg && tg.initDataUnsafe && tg.initDataUnsafe.user) || {};
+const uid = u.id ? String(u.id) : (qs.get("uid") || "guest");
+const uname = u.first_name || qs.get("name") || "Игрок";
+const photoUrl = u.photo_url || qs.get("photo") || "";
+
+document.getElementById("u-name").textContent = uname;
+document.getElementById("p-id").textContent = uid;
+if (photoUrl) document.getElementById("u-ava").innerHTML = `<img src="${photoUrl}">`;
+else document.getElementById("u-ava").textContent = uname[0].toUpperCase();
+
+let balance = 0, opened = 0, activeCase = null, spinning = false;
+const CASES = [
+  {id:"start", name:"Бомж-кейс", price:10, ico:"📦", drops:[{n:"5 ⭐️",v:5,e:"🪙"},{n:"10 ⭐️",v:10,e:"⭐️"},{n:"15 ⭐️",v:15,e:"💰"},{n:"25 ⭐️",v:25,e:"💎"}]},
+  {id:"luck", name:"Кейс Удачи", price:50, ico:"🎁", drops:[{n:"20 ⭐️",v:20,e:"🪙"},{n:"50 ⭐️",v:50,e:"⭐️"},{n:"90 ⭐️",v:90,e:"💰"},{n:"150 ⭐️",v:150,e:"👑"}]},
+  {id:"vip", name:"Мажорский", price:200, ico:"💼", drops:[{n:"80 ⭐️",v:80,e:"🪙"},{n:"200 ⭐️",v:200,e:"⭐️"},{n:"350 ⭐️",v:350,e:"💎"},{n:"600 ⭐️",v:600,e:"🏎"}]},
+  {id:"royal", name:"Королевский", price:500, ico:"👑", drops:[{n:"250 ⭐️",v:250,e:"💰"},{n:"500 ⭐️",v:500,e:"⭐️"},{n:"900 ⭐️",v:900,e:"💎"},{n:"2000 ⭐️",v:2000,e:"🚀"}]}
+];
+
+document.getElementById("cases-list").innerHTML = CASES.map(c =>
+  `<div class="case-card" onclick="openCaseModal('${c.id}')"><div class="case-ico">${c.ico}</div><div class="case-name">${c.name}</div><div class="case-price">${c.price} ⭐️</div></div>`
+).join("");
+
+function updateUI() {
+  document.getElementById("u-bal").textContent = balance + " ⭐️";
+  document.getElementById("p-bal").textContent = balance + " ⭐️";
+  document.getElementById("p-opened").textContent = opened;
+}
+
+async function syncLoad() {
+  if (uid === "guest") return;
+  try {
+    const r = await fetch(`${SB_URL}?user_id=eq.${uid}&select=*`, {headers:{"apikey":SB_KEY,"Authorization":"Bearer "+SB_KEY}});
+    const rows = await r.json();
+    if (rows && rows[0]) { balance = Number(rows[0].balance || 0); opened = Number(rows[0].opened || 0); updateUI(); }
+  } catch(e){}
+}
+
+async function syncSave() {
+  if (uid === "guest") return;
+  try {
+    await fetch(`${SB_URL}?on_conflict=user_id`, {
+      method:"POST",
+      headers:{"apikey":SB_KEY,"Authorization":"Bearer "+SB_KEY,"Content-Type":"application/json","Prefer":"resolution=merge-duplicates,return=minimal"},
+      body:JSON.stringify([{user_id:uid, first_name:uname, balance:balance, opened:opened}])
+    });
+  } catch(e){}
+}
+
+function switchPage(p) {
+  document.querySelectorAll(".page").forEach(el => el.classList.remove("active"));
+  document.querySelectorAll(".nav-btn").forEach(el => el.classList.remove("active"));
+  document.getElementById("page-" + p).classList.add("active");
+  document.getElementById("nav-" + p).classList.add("active");
+}
+function openTopup() { document.getElementById("modal-topup").classList.add("active"); }
+function closeModal(id) { if (!spinning) document.getElementById(id).classList.remove("active"); }
+
+async function requestInvoice() {
+  const amt = parseInt(document.getElementById("topup-amt").value);
+  if (!amt || amt < 1 || amt > 100000) return alert("Введите сумму от 1 до 100 000 ⭐️");
+  if (uid === "guest") return alert("Откройте приложение через бота @casinos_bot");
+  closeModal("modal-topup");
+  try {
+    await fetch(`${BOT_API}/sendInvoice`, {
+      method:"POST", headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({chat_id:Number(uid), title:`Пополнение PearCasino (${amt} ⭐️)`, description:`Зачисление ${amt} ⭐️ на баланс`, payload:`cas_topup_${uid}_${amt}`, currency:"XTR", prices:[{label:`${amt} ⭐️`, amount:amt}]})
+    });
+    if (tg) tg.close();
+  } catch(e) { alert("Ошибка отправки чека"); }
+}
+
+function openCaseModal(cid) {
+  activeCase = CASES.find(x => x.id === cid);
+  document.getElementById("mc-title").textContent = `${activeCase.ico} ${activeCase.name}`;
+  document.getElementById("mc-res").textContent = "";
+  document.getElementById("mc-spin-btn").textContent = `Открыть за ${activeCase.price} ⭐️`;
+  const track = document.getElementById("r-track");
+  track.style.transition = "none"; track.style.transform = "translateX(0px)";
+  track.innerHTML = Array(30).fill(0).map(() => {
+    const d = activeCase.drops[Math.floor(Math.random()*activeCase.drops.length)];
+    return `<div class="r-item"><div style="font-size:24px">${d.e}</div><div>${d.n}</div></div>`;
+  }).join("");
+  document.getElementById("modal-case").classList.add("active");
+}
+
+function spinCase() {
+  if (spinning || !activeCase) return;
+  if (balance < activeCase.price) { closeModal("modal-case"); openTopup(); return; }
+  spinning = true; balance -= activeCase.price; opened += 1; updateUI();
+  document.getElementById("mc-res").textContent = "Крутим...";
+  const track = document.getElementById("r-track"), winIdx = 22;
+  const items = Array(30).fill(0).map(() => {
+    const d = activeCase.drops[Math.floor(Math.random()*activeCase.drops.length)];
+    return {d, el:`<div class="r-item"><div style="font-size:24px">${d.e}</div><div>${d.n}</div></div>`};
+  });
+  track.style.transition = "none"; track.style.transform = "translateX(0px)";
+  track.innerHTML = items.map(x => x.el).join("");
+  setTimeout(() => { track.style.transition = "transform 3.5s cubic-bezier(.15,.85,.25,1)"; track.style.transform = `translateX(-${(winIdx * 92) - 130}px)`; }, 40);
+  setTimeout(async () => {
+    const won = items[winIdx].d; balance += won.v; updateUI(); await syncSave();
+    document.getElementById("mc-res").textContent = `🎉 Выпало: ${won.n}!`; spinning = false;
+  }, 3650);
+}
+syncLoad(); setInterval(syncLoad, 4000);
+</script>
+</body>
+</html>
