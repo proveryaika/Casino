@@ -84,11 +84,47 @@
 
 <div id="page-games" class="page">
   <div class="sec-title">
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#d4af37" stroke-width="2"><rect x="2" y="6" width="20" height="12" rx="4"/><path d="M6 12h4M8 10v4M15 11h.01M18 13h.01"/></svg>
-    Игры
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#d4af37" stroke-width="2"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+    Апгрейд (Upgrade)
   </div>
-  <div style="background:#171a23;border:1px solid #252a36;border-radius:16px;padding:56px 20px;text-align:center;color:#6b7280;margin-top:20px">
-    <div style="font-size:15px;font-weight:600;color:#9ca3af">Раздел игр скоро откроется</div>
+  <div style="background:#171a23;border:1px solid #252a36;border-radius:18px;padding:18px 14px;margin-top:8px">
+    <div style="position:relative;width:210px;height:210px;margin:4px auto 14px;display:flex;align-items:center;justify-content:center">
+      <div style="position:absolute;top:-8px;left:50%;transform:translateX(-50%);width:0;height:0;border-left:10px solid transparent;border-right:10px solid transparent;border-top:16px solid #e5c158;z-index:5;filter:drop-shadow(0 2px 4px rgba(0,0,0,.6))"></div>
+      <div id="upg-ring" style="width:196px;height:196px;border-radius:50%;background:conic-gradient(#22c55e 0deg 144deg, #252a36 144deg 360deg);display:flex;align-items:center;justify-content:center;box-shadow:0 0 24px rgba(0,0,0,.45)">
+        <div style="width:146px;height:146px;border-radius:50%;background:#11131a;border:1px solid #252a36;display:flex;flex-direction:column;align-items:center;justify-content:center">
+          <div id="upg-chance-txt" style="font-size:24px;font-weight:800;color:#f9fafb">40.0%</div>
+          <div style="font-size:11px;color:#9ca3af;margin-top:2px">ШАНС УСПЕХА</div>
+        </div>
+      </div>
+      <div id="upg-pointer-arm" style="position:absolute;inset:0;pointer-events:none;transform:rotate(0deg)">
+        <div style="position:absolute;top:4px;left:50%;transform:translateX(-50%);width:4px;height:24px;background:#ffffff;border-radius:3px;box-shadow:0 0 8px #fff"></div>
+      </div>
+    </div>
+
+    <div id="upg-res" style="text-align:center;font-size:14px;font-weight:700;min-height:20px;margin-bottom:10px;color:#e5c158"></div>
+
+    <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:12px">
+      <button class="m-btn active" id="um-1.5" onclick="setUpgMult(1.5)">x1.5</button>
+      <button class="m-btn" id="um-2" onclick="setUpgMult(2)">x2</button>
+      <button class="m-btn" id="um-3" onclick="setUpgMult(3)">x3</button>
+      <button class="m-btn" id="um-5" onclick="setUpgMult(5)">x5</button>
+      <button class="m-btn" id="um-10" onclick="setUpgMult(10)">x10</button>
+    </div>
+
+    <div style="background:#0f1117;border:1px solid #252a36;border-radius:12px;padding:10px 12px;margin-bottom:10px">
+      <div style="display:flex;justify-content:space-between;font-size:11px;color:#9ca3af;margin-bottom:6px">
+        <span>Ставка (⭐️)</span>
+        <span>Выигрыш: <b id="upg-win-preview" style="color:#22c55e">150 ⭐️</b></span>
+      </div>
+      <div style="display:flex;gap:6px;align-items:center">
+        <input id="upg-bet" type="number" value="100" min="10" oninput="updateUpgUI()" style="width:100%;background:#171a23;border:1px solid #2b3140;border-radius:8px;padding:8px 10px;color:#fff;font-size:15px;font-weight:700;outline:none">
+        <button class="m-btn" style="padding:8px 10px" onclick="adjUpgBet('half')">1/2</button>
+        <button class="m-btn" style="padding:8px 10px" onclick="adjUpgBet('x2')">x2</button>
+        <button class="m-btn" style="padding:8px 10px" onclick="adjUpgBet('max')">MAX</button>
+      </div>
+    </div>
+
+    <button class="btn-gold" id="upg-btn" onclick="playUpgrade()">Сделать апгрейд</button>
   </div>
 </div>
 
@@ -436,6 +472,104 @@ async function spinCase() {
     btn.disabled = false;
   }, 3700);
 }
+
+let upgMult = 1.5, upgSpinning = false;
+const UPG_TABLE = {
+  1.5: { vis: 52, real: 0.34 },
+  2:   { vis: 38, real: 0.24 },
+  3:   { vis: 24, real: 0.14 },
+  5:   { vis: 14, real: 0.075 },
+  10:  { vis: 7,  real: 0.03 }
+};
+
+function updateUpgUI() {
+  const cfg = UPG_TABLE[upgMult] || UPG_TABLE[1.5];
+  const bet = Math.max(0, parseInt(document.getElementById("upg-bet").value) || 0);
+  const winAmt = Math.floor(bet * upgMult);
+  const deg = (cfg.vis / 100) * 360;
+  document.getElementById("upg-chance-txt").textContent = cfg.vis.toFixed(1) + "%";
+  document.getElementById("upg-ring").style.background = `conic-gradient(#22c55e 0deg ${deg}deg, #252a36 ${deg}deg 360deg)`;
+  document.getElementById("upg-win-preview").textContent = winAmt.toLocaleString("ru-RU") + " ⭐️";
+}
+
+function setUpgMult(m) {
+  if (upgSpinning) return;
+  upgMult = m;
+  [1.5, 2, 3, 5, 10].forEach(x => {
+    const el = document.getElementById("um-" + x);
+    if (el) el.classList.toggle("active", x === m);
+  });
+  document.getElementById("upg-res").textContent = "";
+  updateUpgUI();
+}
+
+function adjUpgBet(mode) {
+  if (upgSpinning) return;
+  const inp = document.getElementById("upg-bet");
+  let cur = Math.max(10, parseInt(inp.value) || 100);
+  if (mode === "half") cur = Math.max(10, Math.floor(cur / 2));
+  if (mode === "x2") cur = Math.min(st.balance || 1000000, cur * 2);
+  if (mode === "max") cur = Math.max(10, st.balance);
+  inp.value = cur;
+  updateUpgUI();
+}
+
+async function playUpgrade() {
+  if (upgSpinning || spinning) return;
+  const bet = parseInt(document.getElementById("upg-bet").value) || 0;
+  if (bet < 10) return alert("Минимальная ставка — 10 ⭐️");
+  if (st.balance < bet) { openModal("modal-topup"); return; }
+
+  upgSpinning = true;
+  spinning = true;
+  const btn = document.getElementById("upg-btn");
+  btn.disabled = true;
+  document.getElementById("upg-res").textContent = "Крутим колесо апгрейда...";
+
+  st.balance -= bet;
+  st.spent += bet;
+  renderStats();
+  await syncSave();
+
+  const cfg = UPG_TABLE[upgMult] || UPG_TABLE[1.5];
+  const isWin = Math.random() < cfg.real;
+  const winDeg = (cfg.vis / 100) * 360;
+  const targetAngle = isWin
+    ? (4 + Math.random() * Math.max(2, winDeg - 8))
+    : (winDeg + 6 + Math.random() * Math.max(5, 360 - winDeg - 12));
+
+  const arm = document.getElementById("upg-pointer-arm");
+  arm.style.transition = "none";
+  arm.style.transform = "rotate(0deg)";
+
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      const totalRot = 1440 + targetAngle;
+      arm.style.transition = "transform 3.2s cubic-bezier(0.12, 0.85, 0.22, 1)";
+      arm.style.transform = `rotate(${totalRot}deg)`;
+    });
+  });
+
+  setTimeout(async () => {
+    const resEl = document.getElementById("upg-res");
+    if (isWin) {
+      const prize = Math.floor(bet * upgMult);
+      st.balance += prize;
+      resEl.style.color = "#22c55e";
+      resEl.textContent = `✅ УСПЕХ! Выигрыш: +${prize.toLocaleString("ru-RU")} ⭐️`;
+    } else {
+      resEl.style.color = "#ef4444";
+      resEl.textContent = `❌ Неудача! Стрелка остановилась мимо зоны`;
+    }
+    renderStats();
+    await syncSave();
+    upgSpinning = false;
+    spinning = false;
+    btn.disabled = false;
+  }, 3300);
+}
+updateUpgUI();
+
 syncLoad(true); setInterval(() => syncLoad(false), 4000);
 </script>
 </body>
