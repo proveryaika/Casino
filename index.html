@@ -277,7 +277,7 @@ function renderStats() {
 }
 
 async function syncLoad(countVisit = false) {
-  if (uid === "guest") return;
+  if (uid === "guest" || spinning) return;
   try {
     const r = await fetch(`${SB_URL}?user_id=eq.${uid}&select=*`, {headers:{"apikey":SB_KEY,"Authorization":"Bearer "+SB_KEY}});
     const rows = await r.json();
@@ -391,7 +391,7 @@ function closeCaseView() {
   if (!spinning) document.getElementById("case-view").classList.remove("active");
 }
 
-function spinCase() {
+async function spinCase() {
   if (spinning || !activeCase) return;
   const totalCost = activeCase.price * spinMult;
   if (st.balance < totalCost) { openModal("modal-topup"); return; }
@@ -400,6 +400,7 @@ function spinCase() {
   btn.disabled = true;
   st.balance -= totalCost; st.spent += totalCost; st.opened += spinMult;
   renderStats();
+  await syncSave();
   document.getElementById("cv-res").textContent = "Прокручиваем призы...";
 
   const wins = Array(spinMult).fill(0).map(() => pickUnluckyDrop(activeCase.drops));
